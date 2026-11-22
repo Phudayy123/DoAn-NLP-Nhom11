@@ -1,0 +1,129 @@
+"""Đánh giá Retrieval trên tập câu hỏi CSV.
+
+Chạy (từ thư mục backend):
+    python -m eval.run_eval --questions eval/questions.csv --top-k 3
+
+Cột CSV: id, query, type (keyword|semantic|multi), gt_source, gt_pages, gt_section
+ - gt_source: tên file (hoặc một phần tên file) chứa đáp án
+ - gt_pages : các trang đáp án, ngăn cách bằng ';' (vd "27;28"). Chunk trúng nếu khoảng
+              [start_page, end_page] của nó chứa trang đó. Câu hỏi nhiều tài liệu: "Buoi_7:41;Buoi_9:44"
+ - gt_section: (tuỳ chọn) chuỗi con của section; dùng khi không có gt_pages
+Dòng có id bắt đầu bằng '#' bị bỏ qua.
+
+Chỉ số: Precision@k, Recall@k, Hit@k, MRR, nDCG@k, thời gian truy vấn, số token context.
+Recall@k = tỉ lệ "đơn vị đáp án" (trang/section) được phủ bởi top-k chunk.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import statistics
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+from app.config import get_settings
+from app.db import SessionLocal, init_db
+from app.services.embedding import get_embedder
+from app.services.index_store import IndexStore
+from app.services.nlp import TokenizerConfig, set_default_config
+from app.services.retrieval import Retriever
+from app.state import state
+from eval.metrics import parse_units, score_query
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--questions", default="eval/questions.csv")
+    ap.add_argument("--out", default="eval/results.csv")
+    ap.add_argument("--summary", default="eval/summary.csv")
+    ap.add_argument("--top-k", type=int, default=3)
+    ap.add_argument("--strategies", default=",".join(get_settings().strategies))
+    ap.add_argument("--modes", default="bm25,semantic,hybrid")
+    ap.add_argument("--tokenizer", default=None, help="cờ BM25: norm,fold,stop,bigram,segment (mặc định lấy từ BM25_TOKENIZER)")
+    args = ap.parse_args()
+
+    s = get_settings()
+    set_default_config(TokenizerConfig.parse(args.tokenizer if args.tokenizer is not None else s.bm25_tokenizer))
+    init_db()
+    embedder = get_embedder()
+    state.store = IndexStore(s, embedder)
+    state.retriever = Retriever(s, state.store, embedder)
+    with SessionLocal() as db:
+        state.store.load_all(db)
+
+        with open(args.questions, encoding="utf-8-sig", newline="") as f:
+            rows = [r for r in csv.DictReader(f) if not (r.get("id") or "").startswith("#") and r.get("query")]
+        if not rows:
+            print("Không có câu hỏi nào trong", args.questions, file=sys.stderr)
+            return 1
+
+        per_query: list[dict] = []
+        for strategy in args.strategies.split(","):
+            for mode in args.modes.split(","):
+                for r in rows:
+                    units = parse_units(r)
+                    res = state.retriever.search(db, r["query"], strategy, mode, args.top_k)
+                    m = score_query(res.hits, units, args.top_k)
+                    per_query.append(
+                        {
+                            "id": r["id"],
+                            "type": r.get("type", ""),
+                            "strategy": strategy,
+                            "mode": mode,
+                            "query": r["query"],
+                            **{k: round(v, 4) for k, v in m.items()},
+                            "retrieval_ms": res.retrieval_ms,
+                            "context_tokens": res.context_tokens,
+                            "top_pages": ";".join(f"{h.source}:{h.page}" for h in res.hits),
+                        }
+                    )
+
+    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+    with open(args.out, "w", encoding="utf-8-sig", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(per_query[0]))
+        w.writeheader()
+        w.writerows(per_query)
+
+    metrics = ["precision", "recall", "hit", "mrr", "ndcg", "retrieval_ms", "context_tokens"]
+    groups: dict[tuple, list[dict]] = defaultdict(list)
+    for r in per_query:
+        groups[(r["strategy"], r["mode"], "ALL")].append(r)
+        groups[(r["strategy"], r["mode"], r["type"])].append(r)
+
+    summary = [
+        {
+            "strategy": st,
+            "mode": mode,
+            "type": typ,
+            "n": len(rs),
+            **{
+                f"{'P' if m == 'precision' else 'R' if m == 'recall' else m}@{args.top_k}"
+                if m in ("precision", "recall", "hit", "ndcg")
+                else m: round(statistics.mean(x[m] for x in rs), 4)
+                for m in metrics
+            },
+        }
+        for (st, mode, typ), rs in sorted(groups.items())
+    ]
+    with open(args.summary, "w", encoding="utf-8-sig", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(summary[0]))
+        w.writeheader()
+        w.writerows(summary)
+
+    print(f"{'strategy':<10}{'mode':<10}{'type':<10}{'n':>3}  P@k   R@k   Hit   MRR   nDCG  ms")
+    for r in summary:
+        if r["type"] != "ALL":
+            continue
+        ks = [k for k in r if k.startswith(("P@", "R@", "hit@", "ndcg@"))]
+        print(
+            f"{r['strategy']:<10}{r['mode']:<10}{r['type']:<10}{r['n']:>3}  "
+            + "  ".join(f"{r[k]:.2f}" for k in ks[:2])
+            + f"  {r[ks[2]]:.2f}  {r['mrr']:.2f}  {r[ks[3]]:.2f}  {r['retrieval_ms']:.1f}"
+        )
+    print(f"\nChi tiết: {args.out}\nTổng hợp: {args.summary}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

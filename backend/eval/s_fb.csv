@@ -1,0 +1,9 @@
+﻿strategy,mode,type,n,P@3,R@3,hit@3,mrr,ndcg@3,retrieval_ms,context_tokens
+fixed,hybrid,ALL,22,0.4697,0.7651,0.9545,0.7727,0.669,1055.6386,675.5909
+fixed,hybrid,keyword,7,0.5238,0.9286,1.0,1.0,0.8895,3206.6086,679.5714
+fixed,hybrid,multi,8,0.5417,0.7292,1.0,0.875,0.7006,49.5787,669.125
+fixed,hybrid,semantic,7,0.3333,0.6429,0.8571,0.4286,0.4124,54.4514,679
+recursive,hybrid,ALL,22,0.4091,0.697,0.9091,0.7727,0.6484,51.82,545.9545
+recursive,hybrid,keyword,7,0.4762,0.8571,1.0,0.9286,0.8367,57.1314,552.2857
+recursive,hybrid,multi,8,0.4583,0.6667,1.0,0.8125,0.6554,50.3263,553
+recursive,hybrid,semantic,7,0.2857,0.5714,0.7143,0.5714,0.452,48.2157,531.5714
