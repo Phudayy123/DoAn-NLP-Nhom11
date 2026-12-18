@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api } from "./api";
+import { api, getApiKey, setApiKey } from "./api";
 import ChatPanel from "./components/ChatPanel";
 import DocumentsPanel from "./components/DocumentsPanel";
 import StatsPanel from "./components/StatsPanel";
@@ -17,6 +17,15 @@ export default function App() {
   const [tab, setTab] = useState<Tab>("chat");
   const [health, setHealth] = useState<Health | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [apiKey, setApiKeyState] = useState(getApiKey);
+
+  function editApiKey() {
+    // Khoá chỉ lưu trong trình duyệt này (localStorage), không build vào bundle
+    const key = window.prompt("Nhập API key (để trống để xoá):", getApiKey());
+    if (key === null) return;
+    setApiKey(key.trim());
+    setApiKeyState(key.trim());
+  }
 
   useEffect(() => {
     api.health().then(setHealth).catch((e: Error) => setError(e.message));
@@ -42,12 +51,21 @@ export default function App() {
         <span className="muted small">
           {health ? (health.llm_enabled ? "LLM: bật" : "LLM: tắt (chế độ trích đoạn)") : ""}
         </span>
+        <button type="button" className="tab" onClick={editApiKey} title="Khoá X-API-Key khi máy chủ bật APP_API_KEY">
+          {apiKey ? "API key ✓" : "API key"}
+        </button>
       </header>
 
       {error && <div className="banner error">Không kết nối được máy chủ: {error}</div>}
 
-      <main>
-        {tab === "chat" && <ChatPanel strategies={health?.strategies ?? ["recursive", "fixed"]} />}
+      {/* đổi khoá → dựng lại các panel để tải lại dữ liệu với khoá mới */}
+      <main key={apiKey}>
+        {tab === "chat" && (
+          <ChatPanel
+            strategies={health?.strategies ?? ["recursive", "fixed"]}
+            rerankEnabled={Boolean(health?.reranker_model)}
+          />
+        )}
         {tab === "docs" && <DocumentsPanel />}
         {tab === "stats" && <StatsPanel />}
       </main>

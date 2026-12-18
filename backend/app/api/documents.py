@@ -6,6 +6,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, UploadFile, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..config import get_settings
@@ -62,7 +63,7 @@ async def upload_document(
         digest = sha.hexdigest()
         if db.scalar(select(Document.id).where(Document.sha256 == digest)):
             raise HTTPException(409, "Tài liệu này đã được tải lên")
-    except HTTPException:
+    except BaseException:  # kể cả client ngắt kết nối giữa chừng: không để file mồ côi
         stored.unlink(missing_ok=True)
         raise
 
@@ -72,12 +73,17 @@ async def upload_document(
         author=author,
         year=year,
         filename=original,
-        stored_path=str(stored),
+        stored_path=stored.relative_to(s.data_dir).as_posix(),  # tương đối: chạy được cả Windows lẫn Docker
         sha256=digest,
         status="processing",
     )
     db.add(doc)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:  # hai lần upload cùng file gần như đồng thời: cả hai qua bước kiểm tra sha
+        db.rollback()
+        stored.unlink(missing_ok=True)
+        raise HTTPException(409, "Tài liệu này đã được tải lên") from None
     db.refresh(doc)
     background.add_task(ingest_document, doc.id)
     return doc
@@ -99,7 +105,7 @@ def delete_document(doc_id: int, db: Session = Depends(get_db)):
     if doc.status == "processing":
         raise HTTPException(409, "Tài liệu đang được xử lý, thử lại sau")
     purge_chunks(db, doc.id)
-    Path(doc.stored_path).unlink(missing_ok=True)
+    get_settings().resolve_upload(doc.stored_path).unlink(missing_ok=True)
     db.delete(doc)
     db.commit()
 

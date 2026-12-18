@@ -6,7 +6,13 @@ import CitationList from "./CitationList";
 
 type Result = ChatResponse | (SearchResponse & { answer?: undefined });
 
-export default function ChatPanel({ strategies }: { strategies: string[] }) {
+export default function ChatPanel({
+  strategies,
+  rerankEnabled = false,
+}: {
+  strategies: string[];
+  rerankEnabled?: boolean;
+}) {
   const [query, setQuery] = useState("");
   const [strategy, setStrategy] = useState(strategies[0] ?? "recursive");
   const [mode, setMode] = useState<Mode>("hybrid");
@@ -61,6 +67,7 @@ export default function ChatPanel({ strategies }: { strategies: string[] }) {
             Retrieval
             <select value={mode} onChange={(e) => setMode(e.target.value as Mode)}>
               <option value="hybrid">Hybrid (BM25 + FAISS + RRF)</option>
+              {rerankEnabled && <option value="rerank">Hybrid + Rerank (cross-encoder, chậm hơn)</option>}
               <option value="semantic">Semantic (FAISS)</option>
               <option value="bm25">Keyword (BM25)</option>
             </select>

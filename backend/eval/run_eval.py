@@ -27,6 +27,7 @@ from app.db import SessionLocal, init_db
 from app.services.embedding import get_embedder
 from app.services.index_store import IndexStore
 from app.services.nlp import TokenizerConfig, set_default_config
+from app.services.reranker import get_reranker
 from app.services.retrieval import Retriever
 from app.state import state
 from eval.metrics import parse_units, score_query
@@ -39,18 +40,33 @@ def main() -> int:
     ap.add_argument("--summary", default="eval/summary.csv")
     ap.add_argument("--top-k", type=int, default=3)
     ap.add_argument("--strategies", default=",".join(get_settings().strategies))
-    ap.add_argument("--modes", default="bm25,semantic,hybrid")
+    ap.add_argument("--modes", default="bm25,semantic,hybrid,rerank")
     ap.add_argument("--tokenizer", default=None, help="cờ BM25: norm,fold,stop,bigram,segment (mặc định lấy từ BM25_TOKENIZER)")
     args = ap.parse_args()
+    # Console Windows (cp1252) không in được tiếng Việt
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
 
     s = get_settings()
     set_default_config(TokenizerConfig.parse(args.tokenizer if args.tokenizer is not None else s.bm25_tokenizer))
     init_db()
     embedder = get_embedder()
     state.store = IndexStore(s, embedder)
-    state.retriever = Retriever(s, state.store, embedder)
+    reranker = get_reranker()
+    modes = [m for m in args.modes.split(",") if m]
+    if "rerank" in modes and not reranker.enabled:
+        if args.modes != ap.get_default("modes"):  # chỉ báo khi người dùng chủ động yêu cầu
+            print("RERANKER_MODEL rỗng → bỏ qua mode rerank", file=sys.stderr)
+        modes.remove("rerank")
+    state.retriever = Retriever(s, state.store, embedder, reranker)
     with SessionLocal() as db:
         state.store.load_all(db)
+        # Warm-up: tải model trước khi đo, để lần truy vấn đầu không gánh thời gian load (~vài giây)
+        embedder.encode_query("warmup")
+        if "rerank" in modes:
+            reranker.warmup()
+            reranker.score("warmup", ["warmup"])
 
         with open(args.questions, encoding="utf-8-sig", newline="") as f:
             rows = [r for r in csv.DictReader(f) if not (r.get("id") or "").startswith("#") and r.get("query")]
@@ -60,7 +76,7 @@ def main() -> int:
 
         per_query: list[dict] = []
         for strategy in args.strategies.split(","):
-            for mode in args.modes.split(","):
+            for mode in modes:
                 for r in rows:
                     units = parse_units(r)
                     res = state.retriever.search(db, r["query"], strategy, mode, args.top_k)

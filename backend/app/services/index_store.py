@@ -6,6 +6,7 @@ BM25 cũng dùng cùng chunk_id => RRF hợp nhất chính xác theo cùng một
 """
 from __future__ import annotations
 
+import json
 import logging
 import os
 import threading
@@ -49,13 +50,40 @@ class IndexStore:
 
         return faiss.IndexIDMap(faiss.IndexFlatIP(self.embedder.dim))
 
+
     def _save(self, strategy: str) -> None:
         import faiss
 
         path = self._path(strategy)
         tmp = path.with_suffix(".tmp")
-        faiss.write_index(self._indexes[strategy].faiss, str(tmp))
+        index = self._indexes[strategy].faiss
+        faiss.write_index(index, str(tmp))
         os.replace(tmp, path)
+        meta_path = path.with_name("meta.json")
+        meta_tmp = meta_path.with_suffix(".tmp")
+        # ghi model đã tạo vector để lần sau phát hiện được khi đổi EMBEDDING_MODEL
+        meta = {"embedding_model": self.embedder.model_name, "dim": int(index.d)}
+        meta_tmp.write_text(json.dumps(meta), encoding="utf-8")
+        os.replace(meta_tmp, meta_path)
+
+    def _stale_reason(self, path: Path, index, rows) -> str | None:
+        """Lý do phải dựng lại index đã lưu (None = dùng được)."""
+        meta_path = path.with_name("meta.json")
+        try:
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return "thiếu meta.json (không rõ model đã tạo vector)"
+        if meta.get("embedding_model") != self.embedder.model_name:
+            return f"đổi model {meta.get('embedding_model')} → {self.embedder.model_name}"
+        if index.d != meta.get("dim"):  # không gọi embedder.dim để khỏi tải model lúc khởi động
+            return f"số chiều {index.d} khác meta ({meta.get('dim')})"
+        if index.ntotal != len(rows):
+            return f"lệch DB ({index.ntotal} vector vs {len(rows)} chunk)"
+        import faiss
+
+        if set(faiss.vector_to_array(index.id_map).tolist()) != {r.id for r in rows}:
+            return "chunk_id trong FAISS khác DB"
+        return None
 
     # ------------------------------------------------------------- load
     def load_all(self, db: Session) -> None:
@@ -72,8 +100,9 @@ class IndexStore:
         path = self._path(strategy)
         if path.exists():
             index = faiss.read_index(str(path))
-            if index.ntotal != len(rows):
-                log.warning("FAISS(%s) lệch DB (%s vs %s) → dựng lại", strategy, index.ntotal, len(rows))
+            reason = self._stale_reason(path, index, rows) if (rows or index.ntotal) else None
+            if reason:
+                log.warning("FAISS(%s): %s → embed lại %s chunk", strategy, reason, len(rows))
                 index = self._embed_all(rows)
         elif rows:
             log.info("Không thấy FAISS(%s), embed lại %s chunk", strategy, len(rows))

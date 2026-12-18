@@ -9,6 +9,7 @@ hoặc "Buoi_7:41" (chỉ định tài liệu riêng — dùng cho câu hỏi t�
 from __future__ import annotations
 
 import math
+import re
 
 Unit = tuple[str, str, str]
 
@@ -28,10 +29,15 @@ def parse_units(row: dict) -> list[Unit]:
     return [(default_src, "s", sec)] if sec else []
 
 
+def _src_match(src: str, name: str) -> bool:
+    """Khớp tên tài liệu theo ranh giới số: "buoi_1" khớp "Slide_Buoi_1_x.pdf" nhưng KHÔNG khớp "Buoi_10"."""
+    return re.search(re.escape(src) + r"(?!\d)", name.lower()) is not None
+
+
 def hit_matches(hit, unit: Unit) -> bool:
     """`hit` cần có: source, document_title, start_page, end_page, section."""
     src, kind, val = unit
-    if src and src not in hit.source.lower() and src not in hit.document_title.lower():
+    if src and not (_src_match(src, hit.source) or _src_match(src, hit.document_title)):
         return False
     if kind == "p":
         return hit.start_page <= int(val) <= hit.end_page

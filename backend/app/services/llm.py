@@ -91,12 +91,14 @@ class AnswerGenerator:
         return self.provider != "none"
 
     # ------------------------------------------------------------ providers
-    def _call_anthropic(self, user: str) -> str:
+    def _call_anthropic(self, user: str, deadline: float) -> str:
         if self._client is None:
             import anthropic
 
-            self._client = anthropic.Anthropic(api_key=self.s.anthropic_api_key, timeout=60.0, max_retries=2)
-        msg = self._client.messages.create(
+            self._client = anthropic.Anthropic(api_key=self.s.anthropic_api_key)
+        # 1 lần thử lại (SDK tự xử lý 429/5xx), mỗi lần tối đa nửa ngân sách → tổng không vượt deadline
+        client = self._client.with_options(timeout=self._remaining(deadline) / 2, max_retries=1)
+        msg = client.messages.create(
             model=self.s.llm_model,
             max_tokens=self.s.llm_max_tokens,
             system=SYSTEM_PROMPT,
@@ -104,7 +106,7 @@ class AnswerGenerator:
         )
         return "".join(b.text for b in msg.content if getattr(b, "type", "") == "text").strip()
 
-    def _call_gemini(self, user: str) -> str:
+    def _call_gemini(self, user: str, deadline: float) -> str:
         url, headers, body = build_gemini_request(
             self.s.gemini_model, self.s.gemini_api_key, SYSTEM_PROMPT, user, self.s.llm_max_tokens
         )
@@ -112,16 +114,33 @@ class AnswerGenerator:
         for attempt in range(len(delays) + 1):
             req = urllib.request.Request(url, data=body, headers=headers, method="POST")
             try:
-                with urllib.request.urlopen(req, timeout=60) as resp:  # noqa: S310 (URL cố định, https)
-                    return parse_gemini_response(json.loads(resp.read().decode("utf-8")))
+                timeout = self._remaining(deadline)
+                with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 (URL cố định, https)
+                    data = json.loads(resp.read().decode("utf-8"))
+                text = parse_gemini_response(data)
+                if not text:
+                    log.warning("Gemini trả về rỗng: %s", str(data.get("promptFeedback") or data)[:300])
+                return text
             except urllib.error.HTTPError as exc:
-                if exc.code in self.RETRY_STATUS and attempt < len(delays):
+                # chỉ thử lại nếu vẫn còn ngân sách thời gian sau khi chờ
+                if (
+                    exc.code in self.RETRY_STATUS
+                    and attempt < len(delays)
+                    and deadline - time.monotonic() > delays[attempt] + 5
+                ):
                     log.warning("Gemini HTTP %s, thử lại sau %ss", exc.code, delays[attempt])
                     time.sleep(delays[attempt])
                     continue
                 detail = exc.read().decode("utf-8", "replace")[:300]
                 raise RuntimeError(f"Gemini HTTP {exc.code}: {detail}") from exc
         return ""
+
+    @staticmethod
+    def _remaining(deadline: float) -> float:
+        left = deadline - time.monotonic()
+        if left <= 1:
+            raise TimeoutError("Hết thời gian chờ LLM")
+        return left
 
     # --------------------------------------------------------------- main
     def answer(self, query: str, hits: list[ChunkHit]) -> tuple[str, str, list[Citation], float]:
@@ -133,7 +152,9 @@ class AnswerGenerator:
             t0 = time.perf_counter()
             user = f"CONTEXT:\n{build_context(hits)}\n\nCÂU HỎI: {query}"
             try:
-                text = self._call_gemini(user) if self.provider == "gemini" else self._call_anthropic(user)
+                deadline = time.monotonic() + self.s.llm_timeout_s
+                call = self._call_gemini if self.provider == "gemini" else self._call_anthropic
+                text = call(user, deadline)
                 ms = (time.perf_counter() - t0) * 1000
                 if text:
                     refused = NO_INFO in text

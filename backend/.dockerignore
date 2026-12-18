@@ -1,0 +1,7 @@
+.venv/
+**/__pycache__/
+.pytest_cache/
+tests/
+eval/ket_qua/
+eval/results.csv
+eval/summary.csv

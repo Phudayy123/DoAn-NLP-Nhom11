@@ -15,6 +15,13 @@ export class ApiError extends Error {
   }
 }
 
+export const getApiKey = () => localStorage.getItem("apiKey") ?? "";
+
+export function setApiKey(key: string) {
+  if (key) localStorage.setItem("apiKey", key);
+  else localStorage.removeItem("apiKey");
+}
+
 function headers(extra: Record<string, string> = {}): Record<string, string> {
   // Khoá API (nếu server bật APP_API_KEY) được người dùng nhập và lưu cục bộ, không build vào bundle.
   const key = localStorage.getItem("apiKey");
@@ -34,6 +41,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     } catch {
       /* body không phải JSON */
     }
+    if (res.status === 401) detail += " — bấm nút \"API key\" ở góc trên để nhập khoá";
     throw new ApiError(res.status, detail);
   }
   return res.status === 204 ? (undefined as T) : ((await res.json()) as T);

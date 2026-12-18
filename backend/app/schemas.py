@@ -5,7 +5,10 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-Mode = Literal["hybrid", "semantic", "bm25"]
+from .config import get_settings
+
+# rerank = hybrid lấy rộng rồi xếp hạng lại bằng cross-encoder
+Mode = Literal["hybrid", "semantic", "bm25", "rerank"]
 
 
 class DocumentOut(BaseModel):
@@ -27,7 +30,7 @@ class SearchRequest(BaseModel):
     query: str = Field(min_length=1, max_length=2000)
     strategy: str = "recursive"
     mode: Mode = "hybrid"
-    top_k: int = Field(default=3, ge=1, le=10)
+    top_k: int = Field(default_factory=lambda: get_settings().default_top_k, ge=1, le=10)
     document_ids: list[int] | None = None
 
 

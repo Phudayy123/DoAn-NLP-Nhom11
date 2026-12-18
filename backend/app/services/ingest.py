@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import logging
-from pathlib import Path
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
@@ -40,7 +39,7 @@ def ingest_document(doc_id: int) -> None:
             return
         purge_chunks(db, doc_id)  # an toàn cho cả reindex
 
-        pages = load_pdf_pages(Path(doc.stored_path))
+        pages = load_pdf_pages(s.resolve_upload(doc.stored_path))
         doc.num_pages = len(pages)
         corpus = build_corpus(pages)
 

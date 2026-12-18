@@ -261,3 +261,108 @@ def test_bm25_with_fold_matches_unaccented_query():
 def test_segment_flag_falls_back_without_library():
     tok = make_tokenizer(TokenizerConfig.parse("segment"))
     assert tok("tìm kiếm ảnh")  # không lỗi dù chưa cài pyvi/underthesea
+
+
+# ------------------------------------------------------------ nâng cấp v1.1
+def test_source_match_respects_number_boundary():
+    unit = parse_units({"gt_source": "Buoi_1", "gt_pages": "5"})[0]
+    assert score_query([_H("Slide_Buoi_1_Intro.pdf", 5, 5)], [unit], 1)["hit"] == 1.0
+    # "buoi_1" không được khớp nhầm "buoi_10"
+    assert score_query([_H("Slide_Buoi_10_App.pdf", 5, 5)], [unit], 1)["hit"] == 0.0
+
+
+class _FakeEmbedder:
+    def __init__(self, name="fake-a", dim=4):
+        self.model_name, self.dim = name, dim
+
+    def encode_passages(self, texts):
+        import numpy as np
+
+        v = np.zeros((len(texts), self.dim), dtype="float32")
+        v[:, 0] = 1.0
+        return v
+
+
+def test_index_store_rebuilds_when_embedding_model_changes(tmp_path):
+    from types import SimpleNamespace
+
+    from app.services.index_store import IndexStore
+
+    settings = SimpleNamespace(index_dir=tmp_path)
+    rows = [SimpleNamespace(id=i, document_id=1, text=f"t{i}") for i in (3, 7)]
+    a = IndexStore(settings, _FakeEmbedder("fake-a", 4))
+    a._indexes["fixed"] = SimpleNamespace(faiss=a._embed_all(rows))
+    a._save("fixed")
+    path = a._path("fixed")
+    index = a._indexes["fixed"].faiss
+    assert a._stale_reason(path, index, rows) is None
+    assert "đổi model" in IndexStore(settings, _FakeEmbedder("fake-b", 4))._stale_reason(path, index, rows)
+    assert "lệch DB" in a._stale_reason(path, index, rows[:1])
+    other = [SimpleNamespace(id=i, document_id=1, text="x") for i in (3, 8)]
+    assert "chunk_id" in a._stale_reason(path, index, other)
+    path.with_name("meta.json").unlink()
+    assert "meta.json" in a._stale_reason(path, index, rows)
+
+
+def _hit(i, text="đoạn"):
+    from app.schemas import ChunkHit
+
+    return ChunkHit(chunk_id=i, text=text, document_id=1, document_title="T", source="s.pdf",
+                    page=1, start_page=1, end_page=1, strategy="fixed", score=0.0)
+
+
+def test_llm_respects_time_budget_and_falls_back(monkeypatch):
+    import time
+
+    from app.services.llm import AnswerGenerator
+
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    monkeypatch.setenv("LLM_TIMEOUT_S", "0.5")  # ngân sách quá nhỏ → không gọi mạng, trả extractive ngay
+    gen = AnswerGenerator(Settings())
+    t0 = time.perf_counter()
+    text, mode, cites, _ = gen.answer("hỏi", [_hit(1)])
+    assert mode == "extractive" and cites and time.perf_counter() - t0 < 1
+
+
+def test_retriever_rerank_mode_and_ready_filter():
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+
+    from app.db import Base
+    from app.models import Chunk, Document
+    from app.services.retrieval import RerankUnavailable, Retriever
+
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    with Session(engine) as db:
+        db.add_all([
+            Document(id=1, title="A", filename="a.pdf", stored_path="a", sha256="a", status="ready"),
+            Document(id=2, title="B", filename="b.pdf", stored_path="b", sha256="b", status="processing"),
+        ])
+        texts = {1: "không liên quan", 2: "câu trả lời đúng", 3: "tài liệu đang xử lý"}
+        for cid, t in texts.items():
+            db.add(Chunk(id=cid, document_id=2 if cid == 3 else 1, strategy="fixed", ordinal=cid,
+                         text=t, page=1, start_page=1, end_page=1, char_len=len(t)))
+        db.commit()
+
+        class Store:  # BM25 xếp chunk 3 (tài liệu chưa sẵn sàng) và chunk 1 lên đầu
+            def search_bm25(self, *a):
+                return [(3, 9.0), (1, 5.0), (2, 1.0)]
+
+            def get(self, *a):
+                return None
+
+        class Rer:
+            enabled = True
+
+            def score(self, q, ts):
+                return [1.0 if "đúng" in t else 0.0 for t in ts]
+
+        s = Settings()
+        r = Retriever(s, Store(), embedder=None, reranker=Rer())
+        bm = r.search(db, "q", "fixed", "bm25", 2)
+        assert [h.chunk_id for h in bm.hits] == [1, 2]  # bỏ chunk 3 nhưng vẫn đủ top-K
+        rr = r.search(db, "q", "fixed", "rerank", 1)
+        assert [h.chunk_id for h in rr.hits] == [2]  # cross-encoder đưa đoạn đúng lên đầu
+        with pytest.raises(RerankUnavailable):
+            Retriever(s, Store(), embedder=None, reranker=None).search(db, "q", "fixed", "rerank", 1)

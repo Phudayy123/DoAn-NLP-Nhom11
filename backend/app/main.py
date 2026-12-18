@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import logging
+import threading
+import time
 from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, Depends, FastAPI, Request
@@ -18,6 +20,7 @@ from .services.embedding import get_embedder
 from .services.index_store import IndexStore
 from .services.llm import AnswerGenerator
 from .services.nlp import TokenizerConfig, get_default_config, set_default_config
+from .services.reranker import get_reranker
 from .services.retrieval import Retriever
 from .state import state
 
@@ -25,6 +28,15 @@ logging.basicConfig(
     level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
 )
 log = logging.getLogger("app")
+
+
+def _warmup(embedder) -> None:
+    try:
+        t0 = time.perf_counter()
+        embedder.encode_query("warmup")
+        log.info("Đã tải model embedding (%.1f s)", time.perf_counter() - t0)
+    except Exception:  # noqa: BLE001 — model sẽ được tải lại ở truy vấn đầu tiên
+        log.exception("Warm-up model embedding thất bại")
 
 
 @asynccontextmanager
@@ -35,7 +47,7 @@ async def lifespan(_: FastAPI):
     set_default_config(TokenizerConfig.parse(s.bm25_tokenizer))
     embedder = get_embedder()
     state.store = IndexStore(s, embedder)
-    state.retriever = Retriever(s, state.store, embedder)
+    state.retriever = Retriever(s, state.store, embedder, get_reranker())
     state.generator = AnswerGenerator(s)
     with SessionLocal() as db:
         # Tác vụ nền không sống qua lần khởi động lại: tài liệu còn 'processing' là do bị gián đoạn
@@ -50,6 +62,8 @@ async def lifespan(_: FastAPI):
         if n:
             log.warning("Đã đánh dấu %s tài liệu bị gián đoạn là failed", n)
         state.store.load_all(db)
+    # Tải model embedding ở luồng nền: /health trả lời ngay, còn câu hỏi đầu tiên không phải chờ load (~20 s với bge-m3)
+    threading.Thread(target=_warmup, args=(embedder,), daemon=True, name="warmup").start()
     log.info("Sẵn sàng. strategies=%s llm=%s", s.strategies, state.generator.provider)
     yield
 
@@ -80,6 +94,7 @@ def create_app() -> FastAPI:
             "llm_enabled": state.generator.enabled,
             "llm_provider": state.generator.provider,
             "embedding_model": s.embedding_model,
+            "reranker_model": s.reranker_model or None,
             "bm25_tokenizer": str(get_default_config()),
             "strategies": s.strategies,
             "indexes": state.store.status(),

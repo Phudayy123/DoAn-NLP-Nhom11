@@ -1,4 +1,4 @@
-export type Mode = "hybrid" | "semantic" | "bm25";
+export type Mode = "hybrid" | "semantic" | "bm25" | "rerank";
 
 export interface DocumentOut {
   id: number;
@@ -89,5 +89,6 @@ export interface Health {
   status: string;
   llm_enabled: boolean;
   embedding_model: string;
+  reranker_model: string | null;
   strategies: string[];
 }

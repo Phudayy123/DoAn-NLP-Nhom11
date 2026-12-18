@@ -27,7 +27,8 @@ class Settings:
     # Embedding
     embedding_model: str = field(
         default_factory=lambda: os.getenv(
-            "EMBEDDING_MODEL", "intfloat/multilingual-e5-small"
+            # bge-m3: semantic tốt hơn rõ trên tài liệu tiếng Việt (xem README); bản nhẹ: intfloat/multilingual-e5-small
+            "EMBEDDING_MODEL", "BAAI/bge-m3"
         )
     )
 
@@ -45,6 +46,10 @@ class Settings:
     candidates_n: int = field(default_factory=lambda: int(os.getenv("CANDIDATES_N", "8")))
     rrf_k: int = field(default_factory=lambda: int(os.getenv("RRF_K", "60")))
     default_top_k: int = field(default_factory=lambda: int(os.getenv("DEFAULT_TOP_K", "3")))
+    # Rerank (mode "rerank"): rỗng = tắt. Thử nghiệm: cross-encoder/mmarco-mMiniLMv2-L12-H384-v1
+    # (trên bộ eval hiện tại không cải thiện so với hybrid mà chậm ~12x, nên mặc định tắt)
+    reranker_model: str = field(default_factory=lambda: os.getenv("RERANKER_MODEL", ""))
+    rerank_candidates: int = field(default_factory=lambda: int(os.getenv("RERANK_CANDIDATES", "20")))
 
     # LLM: "auto" = Gemini nếu có GEMINI_API_KEY, ngược lại Anthropic nếu có ANTHROPIC_API_KEY
     llm_provider: str = field(default_factory=lambda: os.getenv("LLM_PROVIDER", "auto").lower())
@@ -53,6 +58,8 @@ class Settings:
     anthropic_api_key: str = field(default_factory=lambda: os.getenv("ANTHROPIC_API_KEY", ""))
     llm_model: str = field(default_factory=lambda: os.getenv("LLM_MODEL", "claude-sonnet-5-5"))  # Anthropic
     llm_max_tokens: int = field(default_factory=lambda: int(os.getenv("LLM_MAX_TOKENS", "2048")))
+    # Tổng thời gian tối đa cho một lần trả lời bằng LLM (kể cả thử lại); phải < proxy_read_timeout của nginx
+    llm_timeout_s: float = field(default_factory=lambda: float(os.getenv("LLM_TIMEOUT_S", "45")))
 
     @property
     def provider(self) -> str:
@@ -78,6 +85,16 @@ class Settings:
     @property
     def index_dir(self) -> Path:
         return self.data_dir / "indexes"
+
+    def resolve_upload(self, stored_path: str) -> Path:
+        """Đường dẫn file đã upload. DB lưu tương đối ("uploads/x.pdf") để chuyển được giữa
+        Windows và Docker; bản ghi cũ lưu tuyệt đối thì vẫn đọc, nếu không còn thì tìm theo tên file."""
+        p = Path(stored_path.replace("\\", "/"))
+        if not p.is_absolute() and ":" not in stored_path and not stored_path.startswith(("/", "\\")):
+            return self.data_dir / p
+        if p.exists():
+            return p
+        return self.upload_dir / p.name
 
     def ensure_dirs(self) -> None:
         self.upload_dir.mkdir(parents=True, exist_ok=True)

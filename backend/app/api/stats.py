@@ -25,7 +25,10 @@ def get_stats(db: Session = Depends(get_db)):
             func.avg(Chunk.char_len),
             func.min(Chunk.char_len),
             func.max(Chunk.char_len),
-        ).group_by(Chunk.strategy)
+        )
+        .join(Document, Document.id == Chunk.document_id)
+        .where(Document.status == "ready")  # bỏ chunk của tài liệu đang xử lý/lỗi
+        .group_by(Chunk.strategy)
     ).all()
     q = db.execute(
         select(func.count(QueryLog.id), func.avg(QueryLog.latency_ms), func.avg(QueryLog.context_tokens))
