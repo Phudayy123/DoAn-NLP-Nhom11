@@ -1,0 +1,11 @@
+id,query,type,gt_source,gt_pages,gt_section
+H01,"Trong ứng dụng Bài 10, CLIP_WEIGHT, BLIP_WEIGHT và MIN_FINAL_SCORE được đặt bằng bao nhiêu?",keyword,Buoi_10,10,
+H02,"Khi sinh caption theo batch ở Bài 10, max_new_tokens và num_beams được đặt bao nhiêu?",keyword,Buoi_10,37,
+H03,Vì sao mô tả ảnh có thể lưu lại dùng cho nhiều câu hỏi còn trả lời câu hỏi trên ảnh thì phải chạy lại mỗi lần?,semantic,Buoi_10,36,
+H04,Bộ nhớ mà PyTorch giữ sẵn khác gì với bộ nhớ tensor đang thực sự dùng trên GPU?,semantic,Buoi_10,23,
+H05,Những thông tin nào không nên ghi vào nhật ký hệ thống vì lý do riêng tư?,semantic,Buoi_10,55,
+H06,Đặt ngưỡng từ chối trả lời cao hay thấp thì ảnh hưởng thế nào đến hệ thống?,semantic,Buoi_10,48,
+H07,So sánh bảng phân loại lỗi theo tầng ở Buổi 7 và ở Bài 10,multi,,Buoi_7:53;Buoi_10:62,
+H08,Buổi học về Multilingual CLIP đặt ra những mục tiêu kỹ năng nào?,cover,Buoi_8,2,
+H09,Pipeline của ứng dụng Multimodal AI hoàn chỉnh gồm những bước nào từ câu hỏi tiếng Việt đến câu trả lời có trích dẫn?,cover,Buoi_10,4,
+H10,Ba thành phần của RAG là gì và mỗi thành phần do mô hình nào đảm nhiệm trong Multimodal RAG?,cover,Buoi_6,4,

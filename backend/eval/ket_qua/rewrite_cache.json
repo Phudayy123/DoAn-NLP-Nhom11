@@ -1,0 +1,90 @@
+{
+ "[\"Tham số efConstruction của HNSW có giá trị bao nhiêu và được đặt ở bước nào?\", []]": [
+  "Tham số efConstruction của thuật toán HNSW có giá trị bao nhiêu và được thiết lập ở bước nào trong quá trình xây dựng chỉ mục?",
+  "HNSW, efConstruction, tham số, parameter, xây dựng chỉ mục, index construction, vector database, ANN search"
+ ],
+ "[\"Ngưỡng MIN_SIMILARITY dùng để từ chối trong Multimodal RAG có giá trị bao nhiêu?\", []]": [
+  "Ngưỡng MIN_SIMILARITY dùng để từ chối trong hệ thống Multimodal RAG có giá trị bao nhiêu?",
+  "Multimodal RAG, MIN_SIMILARITY, threshold, ngưỡng từ chối, rejection threshold, similarity score, độ tương đồng"
+ ],
+ "[\"Công thức margin-ranking loss được viết như thế nào?\", []]": [
+  "Công thức tính toán của margin-ranking loss trong học máy là gì?",
+  "margin-ranking loss, loss function, công thức toán học, ranking loss, machine learning, objective function"
+ ],
+ "[\"Câu trả lời cố định \\\"Insufficient visual evidence\\\" xuất hiện trong prompt nào?\", []]": [
+  "Câu trả lời cố định \"Insufficient visual evidence\" xuất hiện trong prompt nào?",
+  "Insufficient visual evidence, prompt, câu trả lời cố định, fixed response, visual question answering, VQA, prompt engineering"
+ ],
+ "[\"IndexFlatIP trong FAISS hoạt động như thế nào?\", []]": [
+  "IndexFlatIP trong thư viện FAISS hoạt động như thế nào?",
+  "IndexFlatIP, FAISS, Inner Product, similarity search, vector database, index, brute-force search, vector similarity"
+ ],
+ "[\"Giá trị mặc định của VI_WEIGHT và EN_WEIGHT là bao nhiêu?\", []]": [
+  "Giá trị mặc định của tham số VI_WEIGHT và EN_WEIGHT trong hệ thống là bao nhiêu?",
+  "VI_WEIGHT, EN_WEIGHT, default value, giá trị mặc định, tham số cấu hình, configuration parameters"
+ ],
+ "[\"Checkpoint Salesforce/blip-itm-base-coco dùng cho nhiệm vụ gì?\", []]": [
+  "Checkpoint Salesforce/blip-itm-base-coco được sử dụng cho nhiệm vụ gì?",
+  "Salesforce/blip-itm-base-coco, BLIP, Image-Text Matching, ITM, nhiệm vụ, task, checkpoint, mô hình thị giác ngôn ngữ, vision-language model"
+ ],
+ "[\"Tại sao phải chuẩn hóa vector trước khi dùng tích vô hướng để tìm kiếm?\", []]": [
+  "Tại sao phải chuẩn hóa vector trước khi thực hiện phép tính tích vô hướng (dot product) trong quá trình tìm kiếm?",
+  "chuẩn hóa vector, vector normalization, tích vô hướng, dot product, độ tương đồng cosine, cosine similarity, tìm kiếm vector, vector search"
+ ],
+ "[\"Nếu ảnh đúng không nằm trong danh sách ứng viên ban đầu thì bước chấm lại có cứu được không?\", []]": [
+  "Nếu ảnh đúng không nằm trong danh sách ứng viên ban đầu thì bước chấm lại (reranking) có thể tìm thấy ảnh đó không?",
+  "reranking, reranker, candidate pool, top-M, retrieval, ảnh đúng, ground truth, hệ thống tìm kiếm, truy vấn hình ảnh"
+ ],
+ "[\"Hệ thống làm gì để tránh trả lời bừa khi bằng chứng quá yếu?\", []]": [
+  "Hệ thống làm gì để tránh trả lời sai hoặc bịa đặt khi bằng chứng trong tài liệu quá yếu?",
+  "hallucination, giảm thiểu ảo tưởng, độ tin cậy, confidence score, grounding, kiểm chứng thông tin, retrieval-augmented generation, RAG, độ chính xác, faithfulness"
+ ],
+ "[\"Vì sao mô hình chấm lại ảnh-văn bản phải nhận câu truy vấn tiếng Anh?\", []]": [
+  "Vì sao mô hình chấm lại (reranking) ảnh-văn bản phải nhận câu truy vấn (query) bằng tiếng Anh?",
+  "reranking, image-text retrieval, query, cross-modal, mô hình chấm lại, truy vấn tiếng Anh, multimodal model"
+ ],
+ "[\"Ảnh bị gán sai lớp nhưng lại giống query rất nhiều thì có tác dụng gì khi huấn luyện?\", []]": [
+  "Ảnh bị gán sai lớp (mislabelled image) nhưng có độ tương đồng cao với truy vấn (query) có tác dụng gì trong quá trình huấn luyện mô hình?",
+  "mislabelled image, query, training, noise, label noise, positive sample, negative sample, model robustness"
+ ],
+ "[\"Lọc theo metadata sau khi tìm vector mà kết quả bị thiếu thì phải làm sao?\", []]": [
+  "Làm thế nào để xử lý tình trạng thiếu kết quả khi thực hiện lọc theo metadata sau bước tìm kiếm vector?",
+  "metadata filtering, vector search, post-filtering, retrieval, missing results, query expansion, hybrid search, filtering strategy"
+ ],
+ "[\"Làm cách nào để kết quả tìm ảnh bằng tiếng Việt ít phụ thuộc vào một cách diễn đạt?\", []]": [
+  "Làm cách nào để kết quả tìm kiếm hình ảnh bằng tiếng Việt giảm sự phụ thuộc vào cách diễn đạt cụ thể của người dùng?",
+  "tìm kiếm hình ảnh, image retrieval, truy vấn tiếng Việt, semantic search, query expansion, embedding, cross-modal retrieval, đồng nghĩa, diễn đạt, đa dạng hóa truy vấn"
+ ],
+ "[\"So sánh cách chuẩn hóa min-max trong hybrid CLIP+BM25 và trong reranking bằng BLIP\", []]": [
+  "So sánh phương pháp chuẩn hóa min-max được áp dụng trong mô hình hybrid CLIP+BM25 và trong quá trình reranking bằng mô hình BLIP.",
+  "min-max normalization, hybrid search, CLIP, BM25, reranking, BLIP, score normalization, retrieval, ranking, chuẩn hóa dữ liệu"
+ ],
+ "[\"Điều kiện để dùng lại cache embedding là gì ở các buổi 6; 7 và 8?\", []]": [
+  "Điều kiện để sử dụng lại cache embedding trong các buổi học số 6, 7 và 8 là gì?",
+  "cache embedding, embedding cache, điều kiện sử dụng, tái sử dụng, reuse, buổi 6, buổi 7, buổi 8"
+ ],
+ "[\"So sánh công thức hybrid score ở Buổi 7 với score fusion ở Buổi 9\", []]": [
+  "So sánh công thức hybrid score trong tài liệu Buổi 7 với phương pháp score fusion trong tài liệu Buổi 9.",
+  "hybrid score, score fusion, rank fusion, reciprocal rank fusion, RRF, weighted sum, information retrieval, hệ thống tìm kiếm"
+ ],
+ "[\"Hit@K; Precision@K và MRR được định nghĩa và tính như thế nào?\", []]": [
+  "Hit@K, Precision@K và MRR được định nghĩa và tính như thế nào trong hệ thống truy vấn thông tin?",
+  "Hit@K, Precision@K, MRR, Mean Reciprocal Rank, evaluation metrics, information retrieval, đánh giá mô hình, độ đo hiệu năng"
+ ],
+ "[\"Chọn CANDIDATE_K nhỏ hay lớn thì đánh đổi gì ở Buổi 7 và Buổi 9?\", []]": [
+  "Việc lựa chọn giá trị CANDIDATE_K nhỏ hay lớn dẫn đến sự đánh đổi (trade-off) như thế nào trong hệ thống tìm kiếm được đề cập ở Buổi 7 và Buổi 9?",
+  "CANDIDATE_K, candidate pool, trade-off, retrieval, reranking, recall, latency, hệ thống tìm kiếm, Buổi 7, Buổi 9"
+ ],
+ "[\"So sánh phân loại lỗi theo tầng của Multimodal RAG và của reranking\", []]": [
+  "So sánh phân loại lỗi theo tầng (layer-wise error classification) của hệ thống Multimodal RAG và hệ thống reranking.",
+  "Multimodal RAG, reranking, error classification, phân loại lỗi, tầng, layer-wise, lỗi hệ thống, retrieval, reranker"
+ ],
+ "[\"Query ensemble khác bilingual score fusion ở điểm nào?\", []]": [
+  "Query ensemble khác bilingual score fusion ở điểm nào trong hệ thống truy vấn?",
+  "query ensemble, bilingual score fusion, information retrieval, fusion methods, ranking, query expansion, cross-lingual retrieval"
+ ],
+ "[\"Cấu hình Lite và Full khác nhau thế nào và lazy loading giúp gì cho VRAM?\", []]": [
+  "Sự khác biệt giữa cấu hình Lite và Full là gì và cơ chế lazy loading hỗ trợ VRAM như thế nào?",
+  "Lite configuration, Full configuration, lazy loading, VRAM, memory optimization, model loading, GPU memory, cấu hình Lite, cấu hình Full"
+ ]
+}

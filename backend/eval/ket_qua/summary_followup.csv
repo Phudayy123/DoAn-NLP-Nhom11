@@ -1,0 +1,7 @@
+﻿strategy,method,n,precision,recall,hit,mrr,ndcg,missed
+fixed,none,8,0.2083,0.5,0.5,0.4167,0.3549,F02;F04;F07;F08
+fixed,concat,8,0.3333,0.8125,0.875,0.8125,0.7321,F06
+fixed,llm,8,0.3333,0.8125,0.875,0.6667,0.593,F08
+recursive,none,8,0.25,0.5625,0.625,0.4375,0.446,F02;F06;F07
+recursive,concat,8,0.25,0.5625,0.75,0.6667,0.5424,F06;F08
+recursive,llm,8,0.3333,0.6875,0.875,0.625,0.5566,F08

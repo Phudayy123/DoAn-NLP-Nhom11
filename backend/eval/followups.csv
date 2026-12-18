@@ -1,0 +1,9 @@
+id,history,query,gt_source,gt_pages
+F01,BLIP reranking hoạt động như thế nào?,Nó có cứu được ảnh đúng bị bỏ sót ở bước đầu không?,Buoi_9,27;55
+F02,efSearch trong HNSW dùng để làm gì?,Tăng nó lên thì được gì và mất gì?,Buoi_7,30;32
+F03,Caption cache trong Bài 10 hoạt động thế nào?,Còn khi bị cache miss thì sao?,Buoi_10,38
+F04,"Trong Multimodal RAG, MIN_SIMILARITY dùng để làm gì?",Khi điểm thấp hơn ngưỡng đó thì hệ thống trả về gì?,Buoi_6,38
+F05,Query ensemble ở Buổi 8 là gì?,Nó khác bilingual score fusion ở điểm nào?,Buoi_8,38;41
+F06,FAISS IndexFlatIP hoạt động như thế nào?,Muốn tìm nhanh hơn trên kho ảnh lớn thì thay nó bằng loại index nào?,Buoi_7,28;29
+F07,Hard negative là gì?,Làm sao khai thác chúng từ kết quả FAISS?,Buoi_9,30
+F08,Bài 10 dùng những checkpoint nào?,Cái dùng để trả lời câu hỏi trên ảnh nhận đầu vào bằng ngôn ngữ gì?,Buoi_10,39

@@ -20,6 +20,7 @@ from .services.embedding import get_embedder
 from .services.index_store import IndexStore
 from .services.llm import AnswerGenerator
 from .services.nlp import TokenizerConfig, get_default_config, set_default_config
+from .services.query_rewrite import QueryRewriter
 from .services.reranker import get_reranker
 from .services.retrieval import Retriever
 from .state import state
@@ -33,8 +34,8 @@ log = logging.getLogger("app")
 def _warmup(embedder) -> None:
     try:
         t0 = time.perf_counter()
-        embedder.encode_query("warmup")
-        log.info("Đã tải model embedding (%.1f s)", time.perf_counter() - t0)
+        embedder.warmup()
+        log.info("Đã tải và làm nóng model embedding (%.1f s)", time.perf_counter() - t0)
     except Exception:  # noqa: BLE001 — model sẽ được tải lại ở truy vấn đầu tiên
         log.exception("Warm-up model embedding thất bại")
 
@@ -49,6 +50,7 @@ async def lifespan(_: FastAPI):
     state.store = IndexStore(s, embedder)
     state.retriever = Retriever(s, state.store, embedder, get_reranker())
     state.generator = AnswerGenerator(s)
+    state.rewriter = QueryRewriter(s, state.generator)
     with SessionLocal() as db:
         # Tác vụ nền không sống qua lần khởi động lại: tài liệu còn 'processing' là do bị gián đoạn
         n = db.execute(
@@ -94,7 +96,12 @@ def create_app() -> FastAPI:
             "llm_enabled": state.generator.enabled,
             "llm_provider": state.generator.provider,
             "embedding_model": s.embedding_model,
+            # false trong ~20 s đầu sau khởi động (đang tải bge-m3): frontend chờ trước khi cho hỏi
+            "model_ready": state.retriever.embedder.ready,
             "reranker_model": s.reranker_model or None,
+            # mặc định của ô "Viết lại câu hỏi" trên giao diện (chỉ có tác dụng khi có LLM)
+            "query_rewrite": s.query_rewrite and state.generator.enabled,
+            "history_turns": s.history_turns,
             "bm25_tokenizer": str(get_default_config()),
             "strategies": s.strategies,
             "indexes": state.store.status(),

@@ -46,10 +46,29 @@ class Settings:
     candidates_n: int = field(default_factory=lambda: int(os.getenv("CANDIDATES_N", "8")))
     rrf_k: int = field(default_factory=lambda: int(os.getenv("RRF_K", "60")))
     default_top_k: int = field(default_factory=lambda: int(os.getenv("DEFAULT_TOP_K", "3")))
+    # Trọng số từng nhánh trong RRF (1, 1 = RRF gốc). Thử w_bm25 0.5–0.8 trên bộ eval: không cải thiện
+    # (fixed: Hit@3 0.91 → 0.82) nên giữ 1, 1 (eval/ket_qua/sweep_bgem3.csv).
+    rrf_w_bm25: float = field(default_factory=lambda: float(os.getenv("RRF_W_BM25", "1.0")))
+    rrf_w_semantic: float = field(default_factory=lambda: float(os.getenv("RRF_W_SEMANTIC", "1.0")))
+    # Nhân điểm chunk đầu tiên của mỗi tài liệu (trang bìa) với hệ số này; 1 = tắt.
+    # 0.5 giúp bộ 22 câu (Hybrid fixed Hit@3 0.91 → 1.00) nhưng làm giảm bộ kiểm tra riêng
+    # (MRR 0.80 → 0.73, câu có đáp án ở slide "Mục tiêu" trong chunk đầu); gộp 32 câu gần như hoà → tắt.
+    cover_penalty: float = field(default_factory=lambda: float(os.getenv("COVER_PENALTY", "1.0")))
+    # Bỏ chunk trùng trang với chunk đã chọn khi tỉ lệ trùng >= ngưỡng (0 = tắt).
+    # Thử 0.5: P@3 fixed giảm 0.52 → 0.44 nên mặc định tắt.
+    dedup_overlap: float = field(default_factory=lambda: float(os.getenv("DEDUP_OVERLAP", "0")))
     # Rerank (mode "rerank"): rỗng = tắt. Thử nghiệm: cross-encoder/mmarco-mMiniLMv2-L12-H384-v1
     # (trên bộ eval hiện tại không cải thiện so với hybrid mà chậm ~12x, nên mặc định tắt)
     reranker_model: str = field(default_factory=lambda: os.getenv("RERANKER_MODEL", ""))
     rerank_candidates: int = field(default_factory=lambda: int(os.getenv("RERANK_CANDIDATES", "20")))
+
+    # Viết lại câu hỏi bằng LLM trước khi truy xuất (thêm từ khoá cho BM25). Request có thể bật/tắt riêng.
+    query_rewrite: bool = field(
+        default_factory=lambda: os.getenv("QUERY_REWRITE", "false").lower() in ("1", "true", "yes", "on")
+    )
+    # Hỏi tiếp: số lượt hỏi–đáp gần nhất dùng để hiểu câu hỏi mới (0 = bỏ qua lịch sử)
+    history_turns: int = field(default_factory=lambda: int(os.getenv("HISTORY_TURNS", "3")))
+    rewrite_timeout_s: float = field(default_factory=lambda: float(os.getenv("REWRITE_TIMEOUT_S", "15")))
 
     # LLM: "auto" = Gemini nếu có GEMINI_API_KEY, ngược lại Anthropic nếu có ANTHROPIC_API_KEY
     llm_provider: str = field(default_factory=lambda: os.getenv("LLM_PROVIDER", "auto").lower())

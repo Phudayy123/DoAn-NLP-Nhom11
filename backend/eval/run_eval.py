@@ -17,8 +17,10 @@ from __future__ import annotations
 
 import argparse
 import csv
+import json
 import statistics
 import sys
+import time
 from collections import defaultdict
 from pathlib import Path
 
@@ -26,11 +28,36 @@ from app.config import get_settings
 from app.db import SessionLocal, init_db
 from app.services.embedding import get_embedder
 from app.services.index_store import IndexStore
+from app.services.llm import AnswerGenerator
 from app.services.nlp import TokenizerConfig, set_default_config
+from app.services.query_rewrite import QueryPlan, QueryRewriter
 from app.services.reranker import get_reranker
 from app.services.retrieval import Retriever
 from app.state import state
 from eval.metrics import parse_units, score_query
+
+
+def _rewrite_all(s, rows: list[dict], cache_path: str) -> dict[str, QueryPlan]:
+    """Viết lại toàn bộ câu hỏi trước khi đo (giãn cách để tránh giới hạn tốc độ của gói miễn phí)."""
+    gen = AnswerGenerator(s)
+    rw = QueryRewriter(s, gen)
+    path = Path(cache_path)
+    if path.exists():
+        rw.load_cache(json.loads(path.read_text(encoding="utf-8")))
+    plans: dict[str, QueryPlan] = {}
+    failed = []
+    for r in rows:
+        plan = rw.plan(r["query"], [], rewrite=True)
+        if plan.source == "llm":
+            time.sleep(4)
+        if not plan.keywords:
+            failed.append(r["id"])
+        plans[r["id"]] = plan
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(rw.dump_cache(), ensure_ascii=False, indent=1), encoding="utf-8")
+    if failed:
+        print(f"CẢNH BÁO: không viết lại được {len(failed)} câu (dùng câu gốc): {', '.join(failed)}", file=sys.stderr)
+    return plans
 
 
 def main() -> int:
@@ -42,6 +69,12 @@ def main() -> int:
     ap.add_argument("--strategies", default=",".join(get_settings().strategies))
     ap.add_argument("--modes", default="bm25,semantic,hybrid,rerank")
     ap.add_argument("--tokenizer", default=None, help="cờ BM25: norm,fold,stop,bigram,segment (mặc định lấy từ BM25_TOKENIZER)")
+    ap.add_argument("--rewrite", action="store_true", help="viết lại câu hỏi bằng LLM (thêm từ khoá cho BM25)")
+    ap.add_argument(
+        "--rewrite-cache",
+        default="eval/ket_qua/rewrite_cache.json",
+        help="cache câu viết lại: lần chạy sau dùng lại, kết quả tái lập được và không tốn lượt gọi API",
+    )
     args = ap.parse_args()
     # Console Windows (cp1252) không in được tiếng Việt
     for stream in (sys.stdout, sys.stderr):
@@ -74,12 +107,22 @@ def main() -> int:
             print("Không có câu hỏi nào trong", args.questions, file=sys.stderr)
             return 1
 
+        plans = {r["id"]: QueryPlan(bm25_query=r["query"], semantic_query=r["query"]) for r in rows}
+        if args.rewrite:
+            plans = _rewrite_all(s, rows, args.rewrite_cache)
+
         per_query: list[dict] = []
         for strategy in args.strategies.split(","):
             for mode in modes:
                 for r in rows:
                     units = parse_units(r)
-                    res = state.retriever.search(db, r["query"], strategy, mode, args.top_k)
+                    plan = plans[r["id"]]
+                    # đo thời gian như một câu hỏi mới: không dùng vector đã cache từ mode/strategy trước
+                    embedder.clear_query_cache()
+                    res = state.retriever.search(
+                        db, r["query"], strategy, mode, args.top_k,
+                        bm25_query=plan.bm25_query, semantic_query=plan.semantic_query,
+                    )
                     m = score_query(res.hits, units, args.top_k)
                     per_query.append(
                         {
@@ -92,6 +135,7 @@ def main() -> int:
                             "retrieval_ms": res.retrieval_ms,
                             "context_tokens": res.context_tokens,
                             "top_pages": ";".join(f"{h.source}:{h.page}" for h in res.hits),
+                            **({"keywords": plan.keywords or ""} if args.rewrite else {}),
                         }
                     )
 

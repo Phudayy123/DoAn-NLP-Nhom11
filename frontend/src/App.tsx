@@ -28,8 +28,28 @@ export default function App() {
   }
 
   useEffect(() => {
-    api.health().then(setHealth).catch((e: Error) => setError(e.message));
+    // Sau khi khởi động, backend tải model embedding ở nền (~20 s với bge-m3):
+    // hỏi lại /health đến khi model_ready để không gửi câu hỏi phải chờ tải model.
+    let timer: number | undefined;
+    let cancelled = false;
+    const poll = () =>
+      api
+        .health()
+        .then((h) => {
+          if (cancelled) return;
+          setHealth(h);
+          setError(null);
+          if (h.model_ready === false) timer = window.setTimeout(poll, 2000);
+        })
+        .catch((e: Error) => !cancelled && setError(e.message));
+    poll();
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, []);
+
+  const modelReady = health?.model_ready !== false;
 
   return (
     <div className="app">
@@ -64,6 +84,10 @@ export default function App() {
           <ChatPanel
             strategies={health?.strategies ?? ["recursive", "fixed"]}
             rerankEnabled={Boolean(health?.reranker_model)}
+            modelReady={modelReady}
+            llmEnabled={Boolean(health?.llm_enabled)}
+            rewriteDefault={Boolean(health?.query_rewrite)}
+            historyTurns={health?.history_turns ?? 3}
           />
         )}
         {tab === "docs" && <DocumentsPanel />}

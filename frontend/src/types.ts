@@ -36,10 +36,15 @@ export interface Citation {
   source: string;
   section: string | null;
   page: number;
+  start_page?: number | null;
+  end_page?: number | null;
 }
 
 export interface Timings {
   retrieval_ms: number;
+  embed_ms?: number;
+  search_ms?: number;
+  rewrite_ms?: number;
   llm_ms: number;
   total_ms: number;
 }
@@ -52,12 +57,15 @@ export interface SearchResponse {
   hits: ChunkHit[];
   context_tokens: number;
   timings: Timings;
+  rewritten_query?: string | null;
+  keywords?: string | null;
 }
 
 export interface ChatResponse extends SearchResponse {
   answer: string;
   answer_mode: "llm" | "extractive";
   citations: Citation[];
+  suggestions?: string[];
 }
 
 export interface SearchParams {
@@ -66,6 +74,13 @@ export interface SearchParams {
   mode: Mode;
   top_k: number;
   document_ids?: number[];
+  history?: ChatTurn[];
+  rewrite?: boolean;
+}
+
+export interface ChatTurn {
+  question: string;
+  answer: string;
 }
 
 export interface StrategyStats {
@@ -89,6 +104,9 @@ export interface Health {
   status: string;
   llm_enabled: boolean;
   embedding_model: string;
+  model_ready?: boolean;
+  query_rewrite?: boolean;
+  history_turns?: number;
   reranker_model: string | null;
   strategies: string[];
 }

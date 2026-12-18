@@ -1,0 +1,34 @@
+{
+ "[\"Nó có cứu được ảnh đúng bị bỏ sót ở bước đầu không?\", [[\"BLIP reranking hoạt động như thế nào?\", \"\"]]]": [
+  "BLIP reranking có khả năng khôi phục các hình ảnh đúng bị bỏ sót ở bước truy xuất ban đầu không?",
+  "BLIP, reranking, reranker, retrieval, candidate pool, top-M, image retrieval, recall, ranking performance"
+ ],
+ "[\"Tăng nó lên thì được gì và mất gì?\", [[\"efSearch trong HNSW dùng để làm gì?\", \"\"]]]": [
+  "Việc tăng giá trị tham số efSearch trong thuật toán HNSW mang lại lợi ích và hạn chế gì?",
+  "efSearch, HNSW, Hierarchical Navigable Small World, accuracy, recall, latency, search speed, trade-off, vector search"
+ ],
+ "[\"Còn khi bị cache miss thì sao?\", [[\"Caption cache trong Bài 10 hoạt động thế nào?\", \"\"]]]": [
+  "Khi xảy ra hiện tượng cache miss trong Caption cache ở Bài 10 thì hệ thống hoạt động như thế nào?",
+  "Caption cache, cache miss, Bài 10, cơ chế xử lý, cache hit, hệ thống truy xuất, cache miss handling"
+ ],
+ "[\"Khi điểm thấp hơn ngưỡng đó thì hệ thống trả về gì?\", [[\"Trong Multimodal RAG, MIN_SIMILARITY dùng để làm gì?\", \"\"]]]": [
+  "Trong Multimodal RAG, khi điểm tương đồng thấp hơn ngưỡng MIN_SIMILARITY thì hệ thống trả về kết quả gì?",
+  "Multimodal RAG, MIN_SIMILARITY, threshold, similarity score, retrieval, fallback, empty result, ngưỡng tương đồng"
+ ],
+ "[\"Nó khác bilingual score fusion ở điểm nào?\", [[\"Query ensemble ở Buổi 8 là gì?\", \"\"]]]": [
+  "Query ensemble khác bilingual score fusion ở điểm nào trong ngữ cảnh Buổi 8?",
+  "query ensemble, bilingual score fusion, so sánh, khác biệt, information retrieval, cross-lingual, fusion method"
+ ],
+ "[\"Muốn tìm nhanh hơn trên kho ảnh lớn thì thay nó bằng loại index nào?\", [[\"FAISS IndexFlatIP hoạt động như thế nào?\", \"\"]]]": [
+  "Muốn tìm kiếm nhanh hơn trên kho ảnh lớn thì nên thay thế FAISS IndexFlatIP bằng loại index nào?",
+  "FAISS, IndexFlatIP, approximate nearest neighbor, ANN, index, vector search, scalability, performance optimization"
+ ],
+ "[\"Làm sao khai thác chúng từ kết quả FAISS?\", [[\"Hard negative là gì?\", \"\"]]]": [
+  "Làm sao khai thác hard negative từ kết quả tìm kiếm của FAISS?",
+  "hard negative, FAISS, negative sampling, retrieval, vector database, mining, embedding, similarity search"
+ ],
+ "[\"Cái dùng để trả lời câu hỏi trên ảnh nhận đầu vào bằng ngôn ngữ gì?\", [[\"Bài 10 dùng những checkpoint nào?\", \"\"]]]": [
+  "Mô hình được sử dụng để trả lời câu hỏi về bài 10 nhận đầu vào bằng ngôn ngữ gì?",
+  "mô hình, model, đầu vào, input, ngôn ngữ, language, bài 10, checkpoint"
+ ]
+}
